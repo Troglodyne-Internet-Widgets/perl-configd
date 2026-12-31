@@ -18,7 +18,7 @@ use Test::MockModule;
 use FindBin;
 use FindBin::libs;
 
-use Test::Configd qw{scratch fragment};
+use Test::Configd qw{scratch fragment postfix_unit};
 
 use Configd::Language();
 
@@ -62,6 +62,7 @@ subtest 'a root means these are not this machine files, so nothing is restarted'
     # doing the looking.
     @dispatched = ();
     my $root = scratch();
+    postfix_unit( $root, 'instances' );
 
     my ( $exit, $out ) = run( '--root', $root, 'adopt', 'postfix' );
 
@@ -83,6 +84,18 @@ subtest 'without a root it restarts what runs, not the template' => sub {
 
     is( $exit, 0, 'adopt exits zero' );
     is_deeply( \@dispatched, [ ['postfix.service'] ], 'the unit that has a process behind it' );
+};
+
+subtest 'where postfix.service runs the daemon, the drop-in goes there' => sub {
+    @dispatched = ();
+    my $root = scratch();
+    postfix_unit( $root, 'single' );
+
+    my ( $exit, $out ) = run( '--root', $root, qw{--restart adopt postfix} );
+
+    is( $exit, 0, 'adopt exits zero' );
+    like( $out, qr{Wrote[ ]\Q$root\E/etc/systemd/system/postfix[.]service[.]d/}sx, 'the drop-in is on postfix.service' );
+    is_deeply( \@dispatched, [ ['postfix.service'] ], 'and that is what restarts' );
 };
 
 subtest 'build says what it rebuilt, and says when there was nothing to do' => sub {

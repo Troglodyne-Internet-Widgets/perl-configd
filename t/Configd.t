@@ -20,7 +20,7 @@ use File::Path();
 
 use FindBin::libs;
 
-use Test::Configd qw{scratch fragment};
+use Test::Configd qw{scratch fragment postfix_unit};
 
 use Configd();
 use Configd::Unit();
@@ -197,7 +197,8 @@ subtest 'a file created from nothing gets the owner its language names' => sub {
 };
 
 subtest 'the drop-in is what makes the file true' => sub {
-    my $root     = scratch();
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
     my $language = Configd->language( 'postfix', root => $root );
     my $unit     = Configd::Unit->new( language => $language, configd => '/usr/bin/configd' );
 
@@ -231,6 +232,23 @@ subtest 'the drop-in is what makes the file true' => sub {
     is_deeply( [ $language->services() ], ['postfix.service'],  'and the restart goes to the unit that runs' );
 
     is_deeply( [ $unit->install() ], [], 'installing again writes nothing' );
+};
+
+subtest 'where postfix.service runs the daemon, the drop-in is on it' => sub {
+
+    # Ubuntu 26.04.  postfix@-.service is no longer started, so the drop-in on
+    # the template never ran, and the fragments were never merged.
+    my $root = scratch();
+    postfix_unit( $root, 'single' );
+    my $language = Configd->language( 'postfix', root => $root );
+    my $unit     = Configd::Unit->new( language => $language, configd => '/usr/bin/configd' );
+
+    is_deeply(
+        [ $unit->install() ], ["$root/etc/systemd/system/postfix.service.d/10-configd.conf"],
+        'one drop-in, on postfix.service'
+    );
+    ok( !-e "$root/etc/systemd/system/postfix\@.service.d", 'and none on the template' );
+    ok( $unit->installed(),                                 'and the service is wrapped' );
 };
 
 subtest 'a copy of a secret file is as secret as the file' => sub {

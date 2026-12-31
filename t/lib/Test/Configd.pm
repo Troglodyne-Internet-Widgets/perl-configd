@@ -14,7 +14,7 @@ use File::Temp qw{tempdir};
 
 use Configd::Language();
 
-our @EXPORT_OK = qw{scratch fragment};
+our @EXPORT_OK = qw{scratch fragment postfix_unit};
 
 =head1 NAME
 
@@ -72,6 +72,69 @@ sub fragment {
     Configd::Language::spew( "$root/etc/postfix/$file.d/$name", $text );
 
     return;
+}
+
+=head2 postfix_unit($root, $layout, $dir)
+
+Install the C<postfix.service> that the package ships, in C<$dir> under the
+root, or in F</usr/lib/systemd/system> if C<$dir> is not given.
+
+C<$layout> is C<instances> or C<single>.  C<instances> is the oneshot wrapper
+of the packages before 3.9.1-7, as Ubuntu 24.04 has it: its ExecStart is
+F</bin/true>, and the daemon is C<postfix@-.service>.  C<single> is the unit of
+3.9.1-7 and later, as Ubuntu 26.04 has it, which runs the daemon itself.  Both
+are the real units, with the comments and the hardening taken out.
+
+=cut
+
+my %UNIT_OF = (
+    instances => <<'UNIT',
+[Unit]
+Description=Postfix Mail Transport Agent
+Documentation=man:postfix(1)
+Conflicts=sendmail.service exim4.service
+ConditionPathExists=/etc/postfix/main.cf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecReload=/bin/true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    single => <<'UNIT',
+[Unit]
+Description=Postfix Mail Transport Agent (main/default instance)
+Documentation=man:postfix(1)
+After=network.target nss-lookup.target
+ConditionPathExists=/etc/postfix/main.cf
+Conflicts=postfix@-.service
+
+[Service]
+Type=forking
+Environment=MAIL_CONFIG=/etc/postfix
+ExecStartPre=+postfix check
+ExecStart=postfix debian-systemd-start
+ExecStop=postfix stop
+ExecReload=postfix reload
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+);
+
+sub postfix_unit {
+    my ( $root, $layout, $dir ) = @_;
+
+    my $text = $UNIT_OF{$layout} // die "No postfix.service for the layout '$layout'\n";
+    $dir //= '/usr/lib/systemd/system';
+
+    make_path("$root$dir");
+    Configd::Language::spew( "$root$dir/postfix.service", $text );
+
+    return "$root$dir/postfix.service";
 }
 
 1;
