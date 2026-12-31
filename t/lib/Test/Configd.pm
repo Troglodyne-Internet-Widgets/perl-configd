@@ -12,7 +12,10 @@ use parent qw{Exporter};
 use File::Path qw{make_path};
 use File::Temp qw{tempdir};
 
+use Test::MockModule;
+
 use Configd::Language();
+use Configd::Systemd();    ## no critic (ProhibitUnusedImports) -- its cat_config has to exist to be replaced
 
 our @EXPORT_OK = qw{scratch fragment postfix_unit};
 
@@ -26,6 +29,50 @@ Test::Configd - the fixture the tests share: a root with a postfix in it
 
     my $root = scratch();
     fragment( $root, 'main.cf', '50-example.cf', "mydestination = example.com\n" );
+
+=head1 A FAKE SYSTEMD
+
+Loading this module replaces C<cat_config> of L<Configd::Systemd> with a fake
+for the life of the test, so that no test runs C<systemd-analyze>.  The fake
+answers from the files under the root, in the format of systemd 255: the unit
+file of the first directory that has one, then the C<.conf> drop-ins of every
+directory by name, where an earlier directory hides a drop-in of the same name
+in a later one.
+
+=cut
+
+my @UNIT_DIRS = qw{
+  /etc/systemd/system
+  /run/systemd/system
+  /usr/local/lib/systemd/system
+  /usr/lib/systemd/system
+};
+
+sub _cat_config {
+    my ( $self, $name ) = @_;
+    my $root = $self->{root};
+
+    my @files;
+    foreach my $dir (@UNIT_DIRS) {
+        next unless -f "$root$dir/$name";    ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
+        push @files, "$root$dir/$name";
+        last;
+    }
+    my $out = @files ? q{} : "# Main configuration file systemd/system/$name not found\n";
+
+    my %dropin;
+    foreach my $dir ( reverse @UNIT_DIRS ) {
+        opendir( my $dh, "$root$dir/$name.d" ) or next;
+        $dropin{$_} = "$root$dir/$name.d/$_" for grep { m/[.]conf\z/sx } readdir $dh;
+        closedir $dh;
+    }
+    push @files, @dropin{ sort keys %dropin };
+
+    return $out . join( "\n", map { "# $_\n" . Configd::Language::slurp($_) } @files );
+}
+
+my $systemd = Test::MockModule->new( 'Configd::Systemd', no_auto => 1 );
+$systemd->redefine( cat_config => \&_cat_config );
 
 =head1 FUNCTIONS
 

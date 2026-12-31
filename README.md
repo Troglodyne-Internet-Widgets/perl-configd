@@ -111,6 +111,10 @@ installs OSSEC has its file to adopt, and the same install can bring the parser
 from the packages of the distribution.  `metamerge.yml` declares it, and the
 other languages load without it.
 
+The postfix language asks `systemd-analyze` which unit runs the daemon (see
+[Configd::Systemd](https://metacpan.org/pod/Configd%3A%3ASystemd)).  The systemd package installs it, so every host that has
+a unit to wrap has it.
+
 [Configd::Language](https://metacpan.org/pod/Configd%3A%3ALanguage) is where the design is written down and what you subclass
 to teach it a new format.  Read the part about checking for a native `conf.d`
 first: this is for software that has none, and using it where a real mechanism

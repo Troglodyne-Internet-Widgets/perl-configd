@@ -14,6 +14,7 @@ when two fragments have something to say about the same parameter
 
 use Test::More;
 use Test::Fatal qw{exception};
+use File::Path();
 
 use FindBin::libs;
 
@@ -348,11 +349,16 @@ subtest 'the unit that systemd would load is the one asked' => sub {
     my $language = 'Configd::Language::postfix'->new( root => $root );
     is_deeply( [ $language->units() ], ['postfix.service'], 'the copy in /etc wins over the package' );
 
-    # Without merged /usr the package's units are in /lib.
+    # A drop-in that replaces the command of the wrapper makes it the daemon.
     $root = scratch();
-    postfix_unit( $root, 'single', '/lib/systemd/system' );
+    postfix_unit( $root, 'instances' );
+    File::Path::make_path("$root/etc/systemd/system/postfix.service.d");
+    Configd::Language::spew(
+        "$root/etc/systemd/system/postfix.service.d/50-bogus.conf",
+        "[Service]\nExecStart=\nExecStart=/bogus/postfix start\n"
+    );
     $language = 'Configd::Language::postfix'->new( root => $root );
-    is_deeply( [ $language->units() ], ['postfix.service'], 'a unit in /lib is found' );
+    is_deeply( [ $language->units() ], ['postfix.service'], 'a drop-in that replaces ExecStart counts' );
 };
 
 subtest 'a wrapper is a unit whose every command is true' => sub {

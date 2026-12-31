@@ -13,6 +13,8 @@ use re '/aa';
 use List::Util qw{all any};
 use parent     qw{Configd::Language};
 
+use Configd::Systemd();
+
 =head1 NAME
 
 Configd::Language::postfix - main.cf and master.cf, which postfix has never had
@@ -213,12 +215,9 @@ starts no instance of the template.
 
 =back
 
-Which it is comes from the file of C<postfix.service> that systemd would load,
-under C<root>, searched in the order of systemd, so that a copy in
-F</etc/systemd/system> replaces the one of the package.  Drop-ins are not read.
-The file is read on each call, and not from C<systemctl>, because under C<root>
-the machine that runs C<systemctl> is not the one the files are built for.  So
-one configd serves hosts of both layouts.
+Which it is comes from the C<ExecStart> of C<postfix.service>, from the unit
+file and its drop-ins as systemd loads them under C<root>, asked on each call
+through L<Configd::Systemd>.  So one configd serves hosts of both layouts.
 
 =head2 services()
 
@@ -243,49 +242,16 @@ sub units {
     return $self->_runs_as_instances() ? ('postfix@.service') : ('postfix.service');
 }
 
-# The order systemd searches them in.
-my @UNIT_DIRS = qw{
-  /etc/systemd/system
-  /run/systemd/system
-  /usr/local/lib/systemd/system
-  /usr/lib/systemd/system
-  /lib/systemd/system
-};
-
-# The file of the unit $name that systemd would load, or nothing.
-sub _unit_file {
-    my ( $self, $name ) = @_;
-
-    foreach my $dir (@UNIT_DIRS) {
-        my $path = $self->path("$dir/$name");
-        return $path if -e $path;
-    }
-
-    return;
-}
-
 # Whether postfix.service is the oneshot whose only command is true, so that
 # the daemon is an instance of the template.  The package says so in no other
 # way: both layouts ship postfix@.service.
 sub _runs_as_instances {
     my ($self) = @_;
 
-    my $path = $self->_unit_file('postfix.service');
-    return 1 unless defined $path;
+    my $systemd = Configd::Systemd->new( root => $self->root() );
+    return 1 unless $systemd->has_unit('postfix.service');
 
-    my @commands;
-    foreach my $line ( split m/\n/sx, Configd::Language::slurp($path) ) {
-        next unless $line =~ m/\A\s*ExecStart\s*=\s*(.*?)\s*\z/sx;
-        my $command = $1;
-
-        # An empty ExecStart= clears the ones before it.
-        if ( length($command) > 0 ) {
-            push @commands, $command;
-        }
-        else {
-            @commands = ();
-        }
-    }
+    my @commands = $systemd->commands( 'postfix.service', 'ExecStart' );
 
     # The prefixes are systemd's: - @ : + ! say how the command runs, not
     # which command it is.
