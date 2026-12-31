@@ -187,7 +187,8 @@ sub adopt {
 
     my $result = Configd->adopt( $name, %$opts );
 
-    say_unless_quiet( $opt,
+    say_unless_quiet(
+        $opt,
         ( map { "Adopted $_ (its fragments are in $_.d)" } @{ $result->{adopted} } ),
         ( map { "Wrote $_" } @{ $result->{dropins} } ),
         ( map { "Removed $_ (the service no longer uses that unit)" } @{ $result->{retired} } ),
@@ -207,7 +208,8 @@ sub release {
 
     my $result = Configd->release( $name, %$opts );
 
-    say_unless_quiet( $opt,
+    say_unless_quiet(
+        $opt,
         ( map { "Removed $_" } @{ $result->{dropins} } ),
         ( map { "Restored $_" } @{ $result->{released} } ),
     );
