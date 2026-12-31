@@ -34,6 +34,7 @@ backends
 BackPAN
 backtick
 basename
+Baugh
 Bool
 bugtracker
 checksummed
@@ -48,6 +49,8 @@ chown
 chowned
 chowning
 chowns
+chrony
+chronyd
 chroot
 chrooted
 chrooting
@@ -60,7 +63,10 @@ CodeLike
 codename
 CodeRef
 coderef
+conf
 config
+Configd
+configd
 configs
 ConsumerOf
 CPAN
@@ -87,6 +93,7 @@ DMARC
 DN
 DNS
 dotfiles
+dpkg
 dryrun
 DSN
 dzil
@@ -94,6 +101,7 @@ ECDSA
 Enum
 ENV
 env
+ExecStart
 FileHandle
 filehandle
 filesystem
@@ -112,6 +120,7 @@ hardcoding
 HashLike
 HashRef
 hashref
+hashrefs
 HasMethods
 heredoc
 hostname
@@ -131,7 +140,9 @@ LaxNum
 LDAP
 LDAPS
 LDIF
+libxml
 lifecycle
+LLC
 lookups
 loopback
 lowercased
@@ -148,6 +159,7 @@ memoizing
 MERCHANTABILITY
 MetaCPAN
 MiB
+milter
 misconfigure
 misconfigured
 misconfigures
@@ -155,6 +167,7 @@ misconfiguring
 mistyped
 mtime
 MX
+mydestination
 nameserver
 nameservers
 namespace
@@ -163,8 +176,13 @@ NONINFRINGEMENT
 NTP
 Num
 OAuth
+oneshot
 OOM
+opendkim
+opendmarc
 OptList
+OSSEC
+ossec
 overcommit
 overcommits
 overcommitted
@@ -172,12 +190,16 @@ overcommitting
 passwordless
 PCI
 PCIe
+pcre
 PEM
+perl
 perlcritic
 perltidy
 PKI
 plaintext
 POSIX
+Postfix
+postfix
 pragmas
 preflight
 proxied
@@ -187,6 +209,7 @@ recurse
 recursed
 recurses
 recursing
+redis
 regenerable
 RegexpRef
 renderer
@@ -204,6 +227,7 @@ runtime
 scaffolded
 ScalarRef
 scp
+seccomp
 sftp
 SHA
 Slurpy
@@ -219,6 +243,7 @@ StringLike
 StrLike
 StrMatch
 Subclasses
+subclasses
 subdir
 subdirectory
 sublicense
@@ -230,6 +255,7 @@ symlink
 symlinked
 symlinking
 symlinks
+syscalls
 sysctl
 syslog
 systemd
@@ -243,6 +269,7 @@ TLDs
 TLS
 TODO
 toolchain
+Troglodyne
 TXT
 TypeTiny
 udev
@@ -262,6 +289,7 @@ unlinking
 unlinks
 URI
 URIs
+UTF
 UUID
 validator
 vhost

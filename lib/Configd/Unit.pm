@@ -57,7 +57,7 @@ lines in a drop-in are B<appended> to the ones the unit already has.  The
 commands of each list run one after the other, in that order.  An appended
 build therefore runs after the package's own reload command, which has already
 told the daemon to read the file that the build is about to replace.  The same
-goes for a pre-start command that reads the file, such as C<postfix check>.
+goes for an C<ExecStartPre> command that reads the file, such as C<postfix check>.
 
 So the drop-in empties each list with an empty assignment, runs the build
 first, and then restates the commands of the package, read from the unit and
