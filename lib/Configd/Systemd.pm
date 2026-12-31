@@ -82,7 +82,9 @@ sub cat_config {
     # The list form starts no shell.  cat-config is the only reader of units
     # that applies systemd's precedence under a root, and it has no library.
     # Not IO::Pipe: when the exec fails, its child dies inside the eval of the
-    # caller and runs on as a second copy of configd.
+    # caller and runs on as a second copy of configd.  open reports the failure
+    # here, unless the warning of the child is fatal, as it is under FATAL.
+    no warnings qw{exec};
     open( my $fh, '-|', @command ) or die "Could not run @command: $!\n";    ## no critic (ProhibitPipeOpen, PreferredModules)
     my $text = join q{}, $fh->getlines();
     $fh->close() or die "@command failed: " . ( $! ? $! : 'exit ' . ( $? >> 8 ) ) . "\n";
