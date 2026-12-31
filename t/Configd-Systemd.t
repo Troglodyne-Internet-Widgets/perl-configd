@@ -52,6 +52,12 @@ subtest 'cat_config asks systemd-analyze, under the root when there is one' => s
         exception { Configd::Systemd->new()->cat_config('bogus.service') },
         qr/failed:[ ]exit[ ]3/sx, 'an exit other than zero is an error, not an empty unit'
     );
+
+    local $ENV{PATH} = tempdir( CLEANUP => 1 );
+    my $pid   = $$;
+    my $error = exception { Configd::Systemd->new()->cat_config('bogus.service') };
+    exit 0 if $$ != $pid;    # a child that ran on past a failed exec, which the assertion below reports
+    like( $error, qr/Could[ ]not[ ]run[ ]systemd-analyze/sx, 'a systemd-analyze that is not there is an error of this process' );
 };
 
 # What systemd-analyze 255 printed for a root holding a unit and two drop-ins.

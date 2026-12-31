@@ -62,14 +62,26 @@ else already asked for the same thing.
 
 F</etc/redis/redis.conf>, 0640 root:redis if it has to be created.
 
+Returns a list of one hashref, as L<Configd::Language/files()> says.
+
+    my ($file) = Configd->language('redis')->files();
+
 =head2 units()
 
 C<redis-server.service>.
+
+Returns a list of strings.
+
+    my @units = Configd->language('redis')->units();
 
 =head2 repeats($key)
 
 True for the directives listed above, each occurrence of which means something
 of its own.
+
+Returns a Bool.
+
+    my $repeats = Configd->language('redis')->repeats('save');
 
 =cut
 
@@ -103,7 +115,9 @@ sub repeats {
 
 =head1 SEE ALSO
 
-L<Configd::Language>, L<Configd::Syntax::Spaced>
+L<Configd::Language>
+
+L<Configd::Syntax::Spaced>
 
 =cut
 

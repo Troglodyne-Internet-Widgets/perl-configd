@@ -1,0 +1,23 @@
+flavor: troglodyne-compat
+source:
+  git: https://github.com/Troglodyne-Internet-Widgets/perl-slop-plugin.git
+  path: skills/packaging-perl
+variables:
+  DIST: Configd
+  AUTHOR_NAME: George S. Baugh
+  AUTHOR_EMAIL: george@troglodyne.net
+  COPYRIGHT_HOLDER: Troglodyne LLC
+  YEAR: '2026'
+  CPAN_ID: TEODESIAN
+  # Configd runs on the system perl of the guests that it configures, and
+  # Ubuntu 22.04 ships 5.34.
+  PERL_FLOOR: '5.034'
+checks:
+  DistIni:
+    overrides:
+      AutoPrereqs:
+        # Only Configd::Language::ossec loads XML::LibXML, and a host
+        # installs it from its distribution, as metamerge.yml declares.
+        # prereqs.yml recommends it.  Required, it would make cpanm build it
+        # from CPAN on each host that installs Configd, with or without OSSEC.
+        skip: ^XML::LibXML$

@@ -57,7 +57,7 @@ lines in a drop-in are B<appended> to the ones the unit already has.  The
 commands of each list run one after the other, in that order.  An appended
 build therefore runs after the package's own reload command, which has already
 told the daemon to read the file that the build is about to replace.  The same
-goes for a pre-start command that reads the file, such as C<postfix check>.
+goes for an C<ExecStartPre> command that reads the file, such as C<postfix check>.
 
 So the drop-in empties each list with an empty assignment, runs the build
 first, and then restates the commands of the package, read from the unit and
@@ -117,6 +117,10 @@ language when not given.
 
 =back
 
+Returns a Configd::Unit object.  Dies when no C<language> is given.
+
+    my $unit = Configd::Unit->new( language => Configd->language('postfix') );
+
 =cut
 
 sub new {
@@ -131,9 +135,13 @@ sub new {
     return bless {%opts}, $class;
 }
 
-=head2 $unit->dropin_dir($unit_name)
+=head2 $unit->dropin_dir($name)
 
-Where a unit's drop-ins live.
+Where the drop-ins of the unit C<$name> live.
+
+Returns a Str, the path of the directory.
+
+    my $dir = $unit->dropin_dir('postfix.service');
 
 =cut
 
@@ -146,6 +154,10 @@ sub dropin_dir {
 
 The text of the drop-in for the unit C<$name>.  It restates the commands of that
 unit, so it differs from one unit to the next.
+
+Returns a Str.
+
+    my $text = $unit->render('postfix.service');
 
 =cut
 
@@ -192,6 +204,10 @@ UNIT
 Write the drop-in for every unit the language names, returning the paths
 written.
 
+Returns a list of strings, one path for each drop-in.
+
+    my @written = $unit->install();
+
 =cut
 
 sub install {
@@ -226,6 +242,10 @@ L<Configd::Language/possible_units()>.
 Only a file that configd wrote is removed, never another drop-in, and never a
 file of the same name that somebody else wrote.
 
+Returns a list of strings, one path for each drop-in.
+
+    my @removed = $unit->retire();
+
 =cut
 
 sub retire {
@@ -242,6 +262,10 @@ paths removed.  As with C<retire()>, only a file that configd wrote is removed.
 
 The generated files are left where they are, because the service is running on
 them.  C<Configd::Language::release> is what puts the originals back.
+
+Returns a list of strings, one path for each drop-in.
+
+    my @removed = $unit->uninstall();
 
 =cut
 
@@ -279,6 +303,10 @@ Whether every unit this language names has the drop-in, as C<render($name)>
 gives it now.  A drop-in that restates commands the package has since changed
 does not count.  Nor does one that runs another C<configd>, so ask with the
 C<configd> that installed it.
+
+Returns a Bool.
+
+    my $wrapped = $unit->installed();
 
 =cut
 

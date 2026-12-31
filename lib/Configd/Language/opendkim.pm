@@ -37,9 +37,17 @@ key, and configd keeps whatever mode it found.
 
 F</etc/opendkim.conf>, 0600 opendkim:opendkim if it has to be created.
 
+Returns a list of one hashref, as L<Configd::Language/files()> says.
+
+    my ($file) = Configd->language('opendkim')->files();
+
 =head2 units()
 
 C<opendkim.service>.
+
+Returns a list of strings.
+
+    my @units = Configd->language('opendkim')->units();
 
 =cut
 
@@ -53,7 +61,9 @@ sub units {
 
 =head1 SEE ALSO
 
-L<Configd::Language>, L<Configd::Syntax::Spaced>
+L<Configd::Language>
+
+L<Configd::Syntax::Spaced>
 
 =cut
 

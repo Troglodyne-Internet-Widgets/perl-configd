@@ -15,6 +15,9 @@ when it is allowed to touch systemd
 use Test::More;
 use Test::MockModule;
 
+use Capture::Tiny();
+use File::Temp();
+
 use FindBin;
 use FindBin::libs;
 
@@ -30,14 +33,7 @@ require_ok("$FindBin::RealBin/../bin/configd") or BAIL_OUT('the modulino does no
 sub run {
     my (@args) = @_;
 
-    my $out = q{};
-    my $exit;
-    {
-        open( my $fh, '>', \$out ) or die "Could not capture output: $!\n";
-        local *STDOUT = $fh;
-        $exit = Configd::Bin::Configd::main(@args);
-        close $fh or die "Could not finish capturing output: $!\n";
-    }
+    my ( $out, $exit ) = Capture::Tiny::capture_stdout( sub { Configd::Bin::Configd::main(@args) } );
 
     return ( $exit, $out );
 }
@@ -184,6 +180,29 @@ subtest 'a command or a language that does not exist says so' => sub {
     ($exit) = run( 'status', 'nosuchthing' );
     is( $exit, 1, 'an unknown language is a plain failure' );
     like( $warnings[-1], qr/No[ ]language[ ]'nosuchthing'/sx, 'naming it too' );
+};
+
+subtest 'it finds its modules beside the file, however it is started' => sub {
+
+    # Nothing is installed on a guest, so no -I and no PERL5LIB.
+    delete local $ENV{PERL5LIB};
+    my $program = "$FindBin::RealBin/../bin/configd";
+
+    # The way it gets onto a guest is a symlink from /usr/bin.
+    my $elsewhere = File::Temp::tempdir( CLEANUP => 1 );
+    my $link      = "$elsewhere/configd";
+    symlink( $program, $link ) or die "Could not link $link: $!\n";
+
+    # A child perl, because what is under test is the @INC of a fresh one.
+    my ( $out, $err, $status ) = Capture::Tiny::capture( sub { system( $^X, $link, 'languages' ) } );    ## no critic (logicLAB::ProhibitShellDispatch)
+    is( $status, 0, 'run through a symlink, it exits zero' ) or diag($err);
+    like( $out, qr/^postfix$/msx, 'and names a language from the lib/ of the checkout' );
+
+    # Pod::Weaver::Section::Blurbs loads it this way to write its POD, and
+    # there $0 is -e, which says nothing about where the file is.
+    ( $out, $err, $status ) = Capture::Tiny::capture( sub { system( $^X, '-e', 'require shift; print "loaded\n"', $program ) } );    ## no critic (logicLAB::ProhibitShellDispatch)
+    is( $status, 0,          'loaded by another program, it compiles' ) or diag($err);
+    is( $out,    "loaded\n", 'and does not run its main' );
 };
 
 done_testing();

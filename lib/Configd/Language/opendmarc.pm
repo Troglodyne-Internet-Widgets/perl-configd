@@ -33,9 +33,17 @@ directive, some whitespace, and the rest of the line.
 
 F</etc/opendmarc.conf>, 0600 opendmarc:opendmarc if it has to be created.
 
+Returns a list of one hashref, as L<Configd::Language/files()> says.
+
+    my ($file) = Configd->language('opendmarc')->files();
+
 =head2 units()
 
 C<opendmarc.service>.
+
+Returns a list of strings.
+
+    my @units = Configd->language('opendmarc')->units();
 
 =cut
 
@@ -55,6 +63,10 @@ trusts, so a later fragment adds to the list.  C<AuthservID> is one name, the
 one that opendmarc writes its own verdicts under, so the later fragment wins.
 The comma of the base class is the separator.
 
+Returns a Bool.
+
+    my $joins = Configd->language('opendmarc')->accumulates('TrustedAuthservIDs');
+
 =cut
 
 sub accumulates {
@@ -64,7 +76,9 @@ sub accumulates {
 
 =head1 SEE ALSO
 
-L<Configd::Language>, L<Configd::Syntax::Spaced>
+L<Configd::Language>
+
+L<Configd::Syntax::Spaced>
 
 =cut
 

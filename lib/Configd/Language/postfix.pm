@@ -197,6 +197,10 @@ MAILBOX domain name as a mydestination domain!"
 
 C<main.cf> and C<master.cf>.
 
+Returns a list of hashrefs, as L<Configd::Language/files()> says.
+
+    my @files = Configd->language('postfix')->files();
+
 =head2 units()
 
 The unit whose process reads main.cf, which depends on the package.
@@ -219,14 +223,26 @@ Which it is comes from the C<ExecStart> of C<postfix.service>, from the unit
 file and its drop-ins as systemd loads them under C<root>, asked on each call
 through L<Configd::Systemd>.  So one configd serves hosts of both layouts.
 
+Returns a list of strings, which holds one name.
+
+    my ($unit) = Configd->language('postfix')->units();
+
 =head2 possible_units()
 
 Both of those, because an upgrade in place from Ubuntu 24.04 to 26.04 moves the
 daemon from the one to the other.
 
+Returns a list of strings.
+
+    my @units = Configd->language('postfix')->possible_units();
+
 =head2 services()
 
 C<postfix.service>, which is what can actually be restarted, in either layout.
+
+Returns a list of strings.
+
+    my @services = Configd->language('postfix')->services();
 
 =cut
 
@@ -284,6 +300,10 @@ row rather than a list: two fragments configuring one service disagree about it,
 and the later one wins.  The base class's comma is therefore the only separator
 this language ever needs.
 
+Returns a Bool.
+
+    my $joins = Configd->language('postfix')->accumulates('mydestination');
+
 =cut
 
 sub accumulates {
@@ -298,6 +318,8 @@ because postfix refuses C<all> beside an address, and C<all> already listens
 on every address.  C<@items> as they are for anything else.
 
     my @items = $language->combine($key, @items);
+
+Returns a list of strings.
 
 =cut
 
@@ -314,6 +336,11 @@ Read a fragment of either file.
 Which one is worked out from the text rather than from a filename, because a
 C<main.cf> line and a C<master.cf> line cannot be mistaken for each other: the
 first has an C<=> and the second is a row of columns.
+
+Returns an ArrayRef[HashRef], as L<Configd::Language/parse($text)> says.  Dies
+on a line that it cannot read.
+
+    my $directives = $language->parse("mydestination = localhost\n");
 
 =cut
 
@@ -415,6 +442,10 @@ sub _parse_master {
 
 Write the file back.  Which file, again, from what is in it.
 
+Returns a Str.
+
+    my $text = $language->emit($directives);
+
 =cut
 
 sub emit {
@@ -471,7 +502,9 @@ sub _emit_master {
 
 L<Configd::Language>
 
-L<https://www.postfix.org/postconf.5.html>, L<https://www.postfix.org/master.5.html>
+L<https://www.postfix.org/postconf.5.html>
+
+L<https://www.postfix.org/master.5.html>
 
 =cut
 

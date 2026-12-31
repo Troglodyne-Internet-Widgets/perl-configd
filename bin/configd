@@ -12,16 +12,18 @@ use warnings FATAL => 'all';
 
 use re '/aa';
 
-use FindBin;
+use Cwd            qw{abs_path};
+use File::Basename qw{dirname};
 
 # Not FindBin::libs, which is not core: this has to run from a checkout on a
 # guest where nothing has been installed yet, and from ExecStartPre where there
 # is nobody to install it.
 #
-# RealBin rather than Bin, because the way it gets onto a guest is a symlink
-# from /usr/bin -- systemd wants an absolute path in ExecStartPre and /usr/bin
-# is where one lives.  Bin would be /usr/bin, and ../lib would be /usr/lib.
-use lib "$FindBin::RealBin/../lib";    ## no critic (Freenode::ProhibitUseLib, ProhibitUseLib)
+# abs_path, because the way it gets onto a guest is a symlink from /usr/bin --
+# systemd wants an absolute path in ExecStartPre and /usr/bin is where one
+# lives.  Without it, ../lib would be /usr/lib.  __FILE__ rather than FindBin,
+# because FindBin describes $0, and this file is not $0 when something loads it.
+use lib dirname( abs_path(__FILE__) ) . '/../lib';    ## no critic (Freenode::ProhibitUseLib, ProhibitUseLib)
 
 use Getopt::Long qw{GetOptionsFromArray};
 use Pod::Usage   qw{pod2usage};
@@ -185,7 +187,8 @@ sub adopt {
 
     my $result = Configd->adopt( $name, %$opts );
 
-    say_unless_quiet( $opt,
+    say_unless_quiet(
+        $opt,
         ( map { "Adopted $_ (its fragments are in $_.d)" } @{ $result->{adopted} } ),
         ( map { "Wrote $_" } @{ $result->{dropins} } ),
         ( map { "Removed $_ (the service no longer uses that unit)" } @{ $result->{retired} } ),
@@ -205,7 +208,8 @@ sub release {
 
     my $result = Configd->release( $name, %$opts );
 
-    say_unless_quiet( $opt,
+    say_unless_quiet(
+        $opt,
         ( map { "Removed $_" } @{ $result->{dropins} } ),
         ( map { "Restored $_" } @{ $result->{released} } ),
     );

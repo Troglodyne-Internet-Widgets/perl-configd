@@ -11,6 +11,7 @@ use parent qw{Exporter};
 
 use File::Path qw{make_path};
 use File::Temp qw{tempdir};
+use IO::Dir();
 
 use Test::MockModule;
 
@@ -62,9 +63,8 @@ sub _cat_config {
 
     my %dropin;
     foreach my $dir ( reverse @UNIT_DIRS ) {
-        opendir( my $dh, "$root$dir/$name.d" ) or next;
-        $dropin{$_} = "$root$dir/$name.d/$_" for grep { m/[.]conf\z/sx } readdir $dh;
-        closedir $dh;
+        my $dh = IO::Dir->new("$root$dir/$name.d") or next;
+        $dropin{$_} = "$root$dir/$name.d/$_" for grep { m/[.]conf\z/sx } $dh->read();
     }
     push @files, @dropin{ sort keys %dropin };
 
