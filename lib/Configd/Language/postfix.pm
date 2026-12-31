@@ -10,8 +10,10 @@ no autovivification;
 
 use re '/aa';
 
-use List::Util qw{any};
+use List::Util qw{all any};
 use parent     qw{Configd::Language};
+
+use Configd::Systemd();
 
 =head1 NAME
 
@@ -197,11 +199,29 @@ C<main.cf> and C<master.cf>.
 
 =head2 units()
 
-C<postfix@.service>, the templated unit.
+The unit whose process reads main.cf, which depends on the package.
+
+=over 4
+
+=item * C<postfix@.service>, the templated unit, where C<postfix.service> is a
+oneshot whose ExecStart is F</bin/true>.  The packages before 3.9.1-7 lay their
+units out that way, as Ubuntu 24.04 has them: the daemon is
+C<postfix@-.service>, and the drop-in on the template reaches every instance.
+This is also the answer where no C<postfix.service> is found.
+
+=item * C<postfix.service> itself, where it runs anything else.  From 3.9.1-7,
+as Ubuntu 26.04 has it, C<postfix.service> runs the daemon, and the package
+starts no instance of the template.
+
+=back
+
+Which it is comes from the C<ExecStart> of C<postfix.service>, from the unit
+file and its drop-ins as systemd loads them under C<root>, asked on each call
+through L<Configd::Systemd>.  So one configd serves hosts of both layouts.
 
 =head2 services()
 
-C<postfix.service>, which is what can actually be restarted.
+C<postfix.service>, which is what can actually be restarted, in either layout.
 
 =cut
 
@@ -213,21 +233,38 @@ sub files {
 }
 
 sub units {
+    my ($self) = @_;
 
-    # The templated unit rather than postfix.service: on Debian and Ubuntu
-    # postfix.service is a oneshot whose ExecStart is /bin/true, and the daemon
-    # that actually reads these files is an instance of postfix@.service --
+    # The templated unit where postfix.service is the wrapper: the daemon that
+    # actually reads these files is an instance of postfix@.service --
     # postfix@-.service being the default one.  Naming the template covers every
     # instance, including ones somebody adds later.
-    return ('postfix@.service');
+    return $self->_runs_as_instances() ? ('postfix@.service') : ('postfix.service');
+}
+
+# Whether postfix.service is the oneshot whose only command is true, so that
+# the daemon is an instance of the template.  The package says so in no other
+# way: both layouts ship postfix@.service.
+sub _runs_as_instances {
+    my ($self) = @_;
+
+    my $systemd = Configd::Systemd->new( root => $self->root() );
+    return 1 unless $systemd->has_unit('postfix.service');
+
+    my @commands = $systemd->commands( 'postfix.service', 'ExecStart' );
+
+    # The prefixes are systemd's: - @ : + ! say how the command runs, not
+    # which command it is.
+    return ( @commands && all { m{\A[-\@:+!]*(?:(?:/usr)?/bin/)?true(?:\s|\z)}sx } @commands ) ? 1 : 0;
 }
 
 sub services {
 
     # Not the template: systemctl refuses to restart one, because a template is
-    # not a thing that runs.  postfix.service is the wrapper the package enables
-    # and every instance is PartOf it, so restarting it takes the instances with
-    # it -- which is what the packaging intends you to do.
+    # not a thing that runs.  Where postfix.service is the wrapper, every
+    # instance is PartOf it, so restarting it takes the instances with it --
+    # which is what the packaging intends you to do.  Where it runs the daemon,
+    # it is the daemon.
     return ('postfix.service');
 }
 

@@ -14,8 +14,11 @@ when two fragments have something to say about the same parameter
 
 use Test::More;
 use Test::Fatal qw{exception};
+use File::Path();
 
 use FindBin::libs;
+
+use Test::Configd qw{scratch postfix_unit};
 
 use Configd::Language::postfix();    ## no critic (ProhibitUnusedImports)
 
@@ -308,6 +311,78 @@ subtest 'an empty accumulating value resets what came before it' => sub {
         $postfix->parse("relayhost =\n"),
     );
     is( value_of( $merged, 'relayhost' ), '', 'an ordinary parameter set to empty is just empty' );
+};
+
+subtest 'where the daemon is an instance, the drop-in goes on the template' => sub {
+
+    # Ubuntu 24.04: postfix.service is a oneshot whose ExecStart is /bin/true,
+    # and the daemon that reads main.cf is postfix@-.service.
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    my $language = 'Configd::Language::postfix'->new( root => $root );
+
+    is_deeply( [ $language->units() ],    ['postfix@.service'], 'the drop-in goes on the template' );
+    is_deeply( [ $language->services() ], ['postfix.service'],  'and the restart goes to the wrapper' );
+};
+
+subtest 'where postfix.service runs the daemon, the drop-in goes on it' => sub {
+
+    # Ubuntu 26.04: from 3.9.1-7 the package runs the daemon in postfix.service
+    # and no longer starts postfix@-.service, so a drop-in on the template
+    # would never run.
+    my $root = scratch();
+    postfix_unit( $root, 'single' );
+    my $language = 'Configd::Language::postfix'->new( root => $root );
+
+    is_deeply( [ $language->units() ],    ['postfix.service'], 'the drop-in goes on the unit that runs' );
+    is_deeply( [ $language->services() ], ['postfix.service'], 'and that is what restarts' );
+};
+
+subtest 'the unit that systemd would load is the one asked' => sub {
+
+    # A unit in /etc/systemd/system replaces the packaged one of that name, so
+    # an administrator who copied the new unit over the old wrapper has the new
+    # layout, whatever the package says.
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    postfix_unit( $root, 'single', '/etc/systemd/system' );
+    my $language = 'Configd::Language::postfix'->new( root => $root );
+    is_deeply( [ $language->units() ], ['postfix.service'], 'the copy in /etc wins over the package' );
+
+    # A drop-in that replaces the command of the wrapper makes it the daemon.
+    $root = scratch();
+    postfix_unit( $root, 'instances' );
+    File::Path::make_path("$root/etc/systemd/system/postfix.service.d");
+    Configd::Language::spew(
+        "$root/etc/systemd/system/postfix.service.d/50-bogus.conf",
+        "[Service]\nExecStart=\nExecStart=/bogus/postfix start\n"
+    );
+    $language = 'Configd::Language::postfix'->new( root => $root );
+    is_deeply( [ $language->units() ], ['postfix.service'], 'a drop-in that replaces ExecStart counts' );
+};
+
+subtest 'a wrapper is a unit whose every command is true' => sub {
+
+    # The prefixes say how systemd runs a command, and /usr/bin/true is the
+    # same command as /bin/true.
+    my $root = scratch();
+    my $path = postfix_unit( $root, 'instances', '/etc/systemd/system' );
+    Configd::Language::spew( $path, "[Service]\nType=oneshot\nExecStart=-/usr/bin/true\n" );
+    my $language = 'Configd::Language::postfix'->new( root => $root );
+    is_deeply( [ $language->units() ], ['postfix@.service'], 'a prefixed /usr/bin/true is a wrapper' );
+
+    # An empty ExecStart= throws away the commands before it, which is how an
+    # override replaces the command of a unit rather than adding one.
+    Configd::Language::spew( $path, "[Service]\nExecStart=/bin/true\nExecStart=\nExecStart=postfix start\n" );
+    is_deeply( [ $language->units() ], ['postfix.service'], 'a true that was cleared does not count' );
+
+    Configd::Language::spew( $path, "[Service]\nExecStart=/usr/sbin/truest\n" );
+    is_deeply( [ $language->units() ], ['postfix.service'], 'a command that merely begins with true is not true' );
+};
+
+subtest 'with no postfix.service to ask, the template as before' => sub {
+    my $language = 'Configd::Language::postfix'->new( root => scratch() );
+    is_deeply( [ $language->units() ], ['postfix@.service'], 'the layout of every release before 26.04' );
 };
 
 done_testing();
