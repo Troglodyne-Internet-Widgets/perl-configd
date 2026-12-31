@@ -13,3 +13,11 @@ x_system_packages:
     deb: libxml-libxml-perl
     rpm: perl-XML-LibXML
     test: /usr/bin/perl -MXML::LibXML -e 1
+  aspell:
+    deb: aspell
+    rpm: aspell
+    test: aspell --version
+  aspell-en:
+    deb: aspell-en
+    rpm: aspell-en
+    test: aspell --lang=en_US -a
