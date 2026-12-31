@@ -53,6 +53,10 @@ class put there would be offered as a language somebody could adopt.
 The directives in a fragment.  Comments and blank lines come back as text with
 no key, so they keep their place in a file that is not merged.
 
+Returns an ArrayRef[HashRef], as L<Configd::Language/parse($text)> says.
+
+    my $directives = $language->parse("Syslog yes\n");
+
 =cut
 
 sub parse {
@@ -87,6 +91,10 @@ The file those directives make.
 Written as C<directive value>, one space, rather than reproducing whatever
 column alignment the original had.  Alignment is a property of a file somebody
 maintained by hand, and this file is generated from several of them.
+
+Returns a Str.
+
+    my $text = $language->emit( [ { key => 'Syslog', value => 'yes' } ] );
 
 =cut
 

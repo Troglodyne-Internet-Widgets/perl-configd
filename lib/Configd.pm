@@ -145,6 +145,10 @@ Found by looking through C<@INC> rather than by keeping a list, so a language
 dropped in by a site -- or by a distribution that ships one -- is found without
 anything here being edited.
 
+Returns a list of strings, the names in sorted order.
+
+    my @known = Configd->languages();
+
 =cut
 
 sub languages {
@@ -171,6 +175,10 @@ Dies naming what is available when there is no such language, because the
 alternative is a typo looking exactly like a language that does not handle the
 file you expected.  Dies with the error of perl when the language is installed
 and does not load, such as the ossec language without L<XML::LibXML>.
+
+Returns a Configd::Language object, of the subclass that has the name.
+
+    my $postfix = Configd->language( 'postfix', root => '/mnt/image' );
 
 =cut
 
@@ -205,6 +213,11 @@ This is what the systemd drop-in runs, so it does exactly this and nothing else:
 no C<systemctl>, which would deadlock against the start it is part of, and no
 adopting, because a service starting is not the time to be taking files over.
 
+Returns a list of strings, the paths of the files that changed.  Dies as
+L</language($name, %opts)> does, and when a file cannot be written.
+
+    my @changed = Configd->build('postfix');
+
 =cut
 
 sub build {
@@ -238,6 +251,8 @@ in it.
 Reloading systemd and restarting the service are the caller's, so that a caller
 building an image rather than configuring a running machine can skip them.
 
+    my $done = Configd->adopt('postfix');
+
 =cut
 
 sub adopt {
@@ -264,6 +279,11 @@ The fragment directories are left alone. They are somebody's configuration, and
 throwing them away on the way out means a release followed by an adopt loses
 everything that was ever added.
 
+Returns a hashref.  Its C<released> are the files given back, its C<dropins>
+the drop-ins removed, and its C<services> what to restart.
+
+    my $done = Configd->release('postfix');
+
 =cut
 
 sub release {
@@ -283,6 +303,12 @@ sub release {
 
 What a language is doing right now: its files, whether each is adopted, how many
 fragments it has, and whether the drop-in is in place.
+
+Returns a hashref.  Its C<files> has a hashref for each file, with its
+C<path>, C<adopted> and C<fragments>.  Its C<units> are the units of the
+language, and C<wrapped> is true when the drop-in is in place.
+
+    my $status = Configd->status('postfix');
 
 =cut
 

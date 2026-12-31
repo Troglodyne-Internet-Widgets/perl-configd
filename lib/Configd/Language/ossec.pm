@@ -94,14 +94,26 @@ C<document> below says what is done about that.
 F</var/ossec/etc/ossec.conf>, 0660 root:ossec as the package ships it, if it has
 to be created.
 
+Returns a list of one hashref, as L<Configd::Language/files()> says.
+
+    my ($file) = Configd->language('ossec')->files();
+
 =head2 units()
 
 C<ossec.service>.  The package ships an init script, and systemd generates the
 unit from it.  A drop-in applies to a generated unit as to any other.
 
+Returns a list of strings.
+
+    my @units = Configd->language('ossec')->units();
+
 =head2 reloads()
 
 False.  C<ossec-control> has no reload, so a change wants a restart.
+
+Returns a Bool.
+
+    my $reloads = Configd->language('ossec')->reloads();
 
 =cut
 
@@ -133,6 +145,10 @@ my %SINGLE = (
 True for a section that can appear many times, and for a child that is a list,
 as L</How the file is merged> says.
 
+Returns a Bool.
+
+    my $joins = Configd->language('ossec')->accumulates('rules/include');
+
 =cut
 
 sub accumulates {
@@ -147,6 +163,10 @@ sub accumulates {
 
 A line break, between the elements of a list.
 
+Returns a Str.
+
+    my $separator = Configd->language('ossec')->separator('rules/include');
+
 =cut
 
 sub separator {
@@ -158,6 +178,8 @@ sub separator {
 The elements in C<$value>, each as one line of XML.
 
     my @items = $language->items($key, $value);
+
+Returns a list of strings.
 
 =cut
 
@@ -171,6 +193,10 @@ sub items {
 
 The directives of a fragment, as L</How the file is merged> says.  Dies on text
 that it cannot read, or on a root element other than C<< <ossec_config> >>.
+
+Returns an ArrayRef[HashRef], as L<Configd::Language/parse($text)> says.
+
+    my $directives = $language->parse("<ossec_config><global/></ossec_config>\n");
 
 =cut
 
@@ -198,6 +224,10 @@ sub parse {
 One C<< <ossec_config> >> holding every section, in the order that each was
 first seen, with the children of a section that appears once together in it,
 written by L<XML::LibXML> with one element to a line.
+
+Returns a Str.
+
+    my $xml = $language->emit($directives);
 
 =cut
 
@@ -243,6 +273,10 @@ sub emit {
 
 The header of every language, as an XML comment.
 
+Returns a Str.
+
+    my $comment = $language->header($file);
+
 =cut
 
 sub header {
@@ -261,6 +295,8 @@ The section of a directive's key, and the child, or undef for a key that names a
 whole section.
 
     my ($section, $child) = sections($key);
+
+Returns a list of strings, the section and then the child.
 
 =cut
 
@@ -281,6 +317,8 @@ element with no content and no attributes.  Dies on XML that does not parse,
 and on text outside an element.
 
     my @elements = elements($xml);
+
+Returns a list of hashrefs.
 
 =cut
 
@@ -315,6 +353,8 @@ the merge either way, and C<00-original> keeps the file as it was.  Dies on any
 other error.
 
     my $doc = document($xml);
+
+Returns an XML::LibXML::Document object.
 
 =cut
 
@@ -353,6 +393,8 @@ are none, so that the error goes to the caller as it was.
 
     my $offset = hyphens(\@lines, $line, $column);
 
+Returns an Int, or nothing.
+
 =cut
 
 sub hyphens {
@@ -376,6 +418,8 @@ The child elements of C<$node>, as C<elements> gives them.  Dies on text
 beside them that is not space.
 
     my @elements = children($node);
+
+Returns a list of hashrefs.
 
 =cut
 
@@ -409,6 +453,8 @@ space taken out, at every depth.  The space between tags is for people, and two
 blocks that differ in it are the same block.
 
     my $node = tidy($node);
+
+Returns an XML::LibXML::Node object, the C<$node>.
 
 =cut
 

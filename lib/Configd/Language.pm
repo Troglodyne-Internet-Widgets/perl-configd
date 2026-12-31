@@ -138,6 +138,10 @@ literals want; nothing here needs more than that.
 The whole of a file, decoded as UTF-8, or an exception naming what could not be
 read.
 
+Returns a Str.
+
+    my $text = Configd::Language::slurp('/etc/postfix/main.cf');
+
 =head2 spew($path, $text, $mode, $owner)
 
 Writes through a temporary file in the same directory and renames over
@@ -156,6 +160,11 @@ C<File::Temp> makes its file 0600 and the rename carries that onto the target --
 so every path that writes a config file would otherwise have to remember to put
 the permissions back, and the one that forgot was C<release>, which handed a
 0644 main.cf back as 0600.
+
+Returns a Str, the C<$path>.  Dies when the file cannot be written or put in
+place.
+
+    Configd::Language::spew( '/etc/postfix/main.cf', $text, 0o644, 'root:root' );
 
 =cut
 
@@ -232,6 +241,8 @@ Give C<owner> whenever the service runs as its own user and owns its config.
 Recreated as root, such a file does not lose a setting -- the daemon cannot read
 it at all, and does not start.
 
+    my @files = $language->files();
+
 =cut
 
 sub files {
@@ -244,6 +255,8 @@ The systemd units to install the drop-in on, as a list of names.
 
 A templated unit is named with the C<@> and no instance -- C<postfix@.service>
 -- so that the drop-in applies to every instance of it.
+
+    my @units = $language->units();
 
 =cut
 
@@ -259,6 +272,10 @@ The default is L</units()>.  A language whose unit depends on how the package
 lays its units out names all of them, so that a drop-in left on a unit that a
 package upgrade stopped using can be taken off it: see
 C<retire()> in L<Configd::Unit>.
+
+Returns a list of strings.
+
+    my @units = $language->possible_units();
 
 =cut
 
@@ -282,6 +299,10 @@ that fails.
 Where this is false the drop-in installs C<ExecStartPre> only, and a
 configuration change wants a restart.
 
+Returns a Bool.
+
+    my $reloads = $language->reloads();
+
 =cut
 
 sub reloads {
@@ -300,6 +321,10 @@ because a template is not a thing that runs --
 
 -- so the drop-in goes on the template and the restart goes to whatever unit
 actually has a process behind it.
+
+Returns a list of strings, the names of the units.
+
+    my @services = $language->services();
 
 =cut
 
@@ -326,6 +351,11 @@ and is kept in the order it arrived, which is what comments and blank lines are.
 
 =back
 
+Returns an ArrayRef[HashRef].  The default dies, because each language must
+override it.
+
+    my $directives = $language->parse( Configd::Language::slurp($fragment) );
+
 =cut
 
 sub parse {
@@ -336,6 +366,10 @@ sub parse {
 =head2 emit($directives)
 
 The text of a config file holding those directives, ready to write.
+
+Returns a Str.  The default dies, because each language must override it.
+
+    my $text = $language->emit($directives);
 
 =cut
 
@@ -354,6 +388,10 @@ setting C<myhostname> disagree, and the later one wins.  It is the wrong answer
 for the ones that are lists -- C<mydestination>, C<virtual_mailbox_domains> --
 where two fragments each naming a domain both meant it, and replacing loses one
 of them.  That distinction is the whole reason this exists.
+
+Returns a Bool.
+
+    my $joins = $language->accumulates('mydestination');
 
 =cut
 
@@ -377,6 +415,10 @@ already asked for it.
 
 A key cannot both accumulate and repeat; C<accumulates> is checked first.
 
+Returns a Bool.
+
+    my $repeats = $language->repeats('save');
+
 =cut
 
 sub repeats {
@@ -387,6 +429,10 @@ sub repeats {
 
 What joins the parts of an accumulating directive.  A comma and a space by
 default, which is what postfix uses; whitespace-separated languages override it.
+
+Returns a Str.
+
+    my $separator = $language->separator('mydestination');
 
 =cut
 
@@ -403,6 +449,8 @@ C<mydestination> has, gives no empty item.  A separator inside braces does not
 split, because postfix reads C<{ ... }> as one item, as in an C<inline:> table.
 
     my @items = $language->items($key, $value);
+
+Returns a list of strings.
 
 =cut
 
@@ -434,6 +482,8 @@ C<inet_interfaces> of postfix.
 
     my @items = $language->combine($key, @items);
 
+Returns a list of strings.
+
 =cut
 
 sub combine {
@@ -449,6 +499,10 @@ C<root> relocates every path this language touches, so a test -- or a build for
 a guest that is not this machine -- works against a directory rather than the
 running system's C</etc>.
 
+Returns an object of the class.
+
+    my $language = Configd::Language::postfix->new( root => '/mnt/image' );
+
 =cut
 
 sub new {
@@ -463,6 +517,10 @@ sub new {
 What this language is called on the command line: the last component of the
 package name.
 
+Returns a Str.
+
+    my $name = $language->name();
+
 =cut
 
 sub name {
@@ -476,6 +534,10 @@ sub name {
 The directory every path this language touches is relocated under, or the empty
 string for the running system.
 
+Returns a Str.
+
+    my $root = $language->root();
+
 =cut
 
 sub root {
@@ -488,6 +550,10 @@ sub root {
 C<$path> under this language's C<root>.  Every path in this class goes through
 it, so that nothing writes outside the root it was given.
 
+Returns a Str.
+
+    my $target = $language->path('/etc/postfix/main.cf');
+
 =cut
 
 sub path {
@@ -499,6 +565,10 @@ sub path {
 
 The directory a file's fragments live in: the file's own path with C<.d> on the
 end.
+
+Returns a Str.  C<$file> is a hashref that L</files()> returns.
+
+    my $dir = $language->fragment_dir($file);
 
 =cut
 
@@ -518,6 +588,10 @@ dpkg and rpm leave behind -- C<.dpkg-old>, C<.dpkg-new>, C<.dpkg-dist>,
 C<.rpmsave>, C<.rpmnew>.  Editors and package managers leave those lying about,
 and a stray backup silently taking part in the merge is a bad afternoon.
 
+Returns a list of strings, the paths of the fragments.
+
+    my @fragments = $language->fragments($file);
+
 =cut
 
 sub fragments {
@@ -533,10 +607,11 @@ sub fragments {
     return map { "$dir/$_" } grep { -f "$dir/$_" } @names;    ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
 }
 
-=head2 $language->merge(@fragment_sets)
+=head2 $language->merge(@sets)
 
-One list of directives out of several, applying C<accumulates> to decide which
-of two directives for the same key wins and which of them join up.
+One list of directives out of the array references of C<@sets>, which
+L</parse($text)> returns.  C<accumulates> decides which of two directives for
+the same key wins and which of them join up.
 
 An accumulating directive joins as a list of items, not as two strings.  Each
 value is split into its items with C<items>, an item that the list already
@@ -568,6 +643,10 @@ above a setting some later fragment has since replaced, and reproducing it there
 tells the reader something that is no longer true.  They stay in the fragment
 they were written in, which is where somebody editing will be looking, and
 C<00-original> keeps every one the file arrived with.
+
+Returns an ArrayRef[HashRef] of directives, which L</emit($directives)> takes.
+
+    my $directives = $language->merge( map { $language->parse( Configd::Language::slurp($_) ) } @fragments );
 
 =cut
 
@@ -636,6 +715,10 @@ sub merge {
 
 Read every fragment for one file, merge them, and return the text to write.
 
+Returns a Str.
+
+    my $text = $language->build($file);
+
 =cut
 
 sub build {
@@ -657,6 +740,10 @@ Somebody is going to edit the generated file -- it is where the settings are,
 and it is where every piece of documentation on the internet says they live.
 This is the one chance to tell them their edit will not survive the next restart
 and where to put it instead.
+
+Returns a Str.
+
+    my $text = $language->header($file) . $language->build($file);
 
 =cut
 
@@ -685,6 +772,10 @@ changed.
 Written through a temporary file in the same directory and renamed over the
 target, so that a service reading it at that moment sees the old file or the
 new one and never half of either.
+
+Returns a Bool.  Dies when the file cannot be written.
+
+    my $changed = $language->write_file($file);
 
 =cut
 
@@ -731,6 +822,9 @@ Does nothing to a file that is not adopted.
 
     my @taken = $language->take_package_update($file);
 
+Returns a list of strings, the paths that it took.  Dies when a file cannot be
+read, written or removed.
+
 =cut
 
 sub take_package_update {
@@ -767,6 +861,10 @@ Take over every file this language manages: make each one's fragment directory,
 move what is there now into it as C<00-original>, and generate the file.
 
 Does nothing to a file it has already adopted, so running it twice is safe.
+
+Returns a list of strings, the paths of the files adopted.
+
+    my @adopted = $language->adopt();
 
 =cut
 
@@ -824,6 +922,10 @@ Give a file back: put C<00-original> where it came from and forget about it.
 
 The counterpart to C<adopt>, and the reason C<00-original> is kept rather than
 merged away.  Removing the drop-in is L<Configd::Unit>'s half of it.
+
+Returns a list of strings, the paths of the files given back.
+
+    my @released = $language->release();
 
 =cut
 

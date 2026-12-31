@@ -50,6 +50,10 @@ link to F</dev/null> is not a regular file; systemd 255 prints the link.
 C<root> is the directory that systemd's paths are under, or the empty string
 for the running system.
 
+Returns a Configd::Systemd object.
+
+    my $systemd = Configd::Systemd->new( root => '/mnt/image' );
+
 =cut
 
 sub new {
@@ -63,6 +67,10 @@ sub new {
 
 The output of C<systemd-analyze cat-config> for the unit C<$name>, as text.  Dies
 if it cannot run, or if it exits other than zero.
+
+Returns a Str.
+
+    my $text = $systemd->cat_config('postfix.service');
 
 =cut
 
@@ -98,6 +106,10 @@ What systemd loads for the unit C<$name>, as a hashref.  C<file> is the unit
 file, or undef if there is none, and C<dropins> are its drop-ins, in the order
 that systemd reads them.  Each is a hashref of its C<path>, its C<name>, which is
 the name of its link where it was reached through one, and its C<text>.
+
+Returns a HashRef.
+
+    my $dropins = $systemd->unit('postfix.service')->{dropins};
 
 =cut
 
@@ -143,6 +155,10 @@ sub _is_dropin_path {
 
 Whether systemd finds a unit file for C<$name>.
 
+Returns a Bool.
+
+    my $found = $systemd->has_unit('postfix.service');
+
 =cut
 
 sub has_unit {
@@ -161,6 +177,10 @@ there is no such unit.
 With C<$before>, only the drop-ins whose names sort before C<$before> are read.
 That is what a drop-in named C<$before> follows, so it is how a drop-in finds
 the commands that it replaces when it resets a list.
+
+Returns a list of strings, one for each command.
+
+    my @reload = $systemd->commands( 'postfix.service', 'ExecReload', '10-configd.conf' );
 
 =cut
 
