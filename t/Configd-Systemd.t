@@ -134,6 +134,15 @@ subtest 'commands are what the unit and its drop-ins say, in order' => sub {
     );
     is_deeply( [ $systemd->commands( 'bogus.service',   'Description' ) ], [], 'nothing from another section' );
     is_deeply( [ $systemd->commands( 'missing.service', 'ExecStart' ) ],   [], 'and nothing for a unit that is not there' );
+
+    is_deeply(
+        [ $systemd->commands(qw{bogus.service ExecStart 20-local.conf}) ],
+        ['/bogus/start'], 'only the drop-ins whose names sort before the one named'
+    );
+    is_deeply(
+        [ $systemd->commands(qw{bogus.service ExecStartPre 05-package.conf}) ],
+        [ '/bogus/first', '-/bogus/second --continued' ], 'which can be none of them'
+    );
 };
 
 done_testing();

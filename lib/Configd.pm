@@ -226,6 +226,8 @@ Take a language's files over and wrap its service: move each file into its own
 fragment directory as C<00-original>, generate it, and install the drop-in.
 
 Returns a hashref of what happened, which is what the command line prints.  Its
+C<dropins> are the drop-ins written, and its C<retired> the drop-ins taken off a
+unit that the service no longer uses: see C<retire()> in L<Configd::Unit>.  Its
 C<services> is what to restart, which is not always what the drop-in went on --
 see L<Configd::Language/services()>.
 
@@ -248,6 +250,7 @@ sub adopt {
     return {
         adopted  => \@adopted,
         dropins  => [ $unit->install() ],
+        retired  => [ $unit->retire() ],
         services => [ $language->services() ],
     };
 }

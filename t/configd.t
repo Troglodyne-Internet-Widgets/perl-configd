@@ -18,7 +18,7 @@ use Test::MockModule;
 use FindBin;
 use FindBin::libs;
 
-use Test::Configd qw{scratch fragment postfix_unit};
+use Test::Configd qw{scratch fragment postfix_unit postfix_template};
 
 use Configd::Language();
 
@@ -96,6 +96,19 @@ subtest 'where postfix.service runs the daemon, the drop-in goes there' => sub {
     is( $exit, 0, 'adopt exits zero' );
     like( $out, qr{Wrote[ ]\Q$root\E/etc/systemd/system/postfix[.]service[.]d/}sx, 'the drop-in is on postfix.service' );
     is_deeply( \@dispatched, [ ['postfix.service'] ], 'and that is what restarts' );
+};
+
+subtest 'adopt says which drop-in it took off a unit no longer used' => sub {
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    run( '--root', $root, 'adopt', 'postfix' );
+    postfix_unit( $root, 'single' );
+
+    my ( $exit, $out ) = run( '--root', $root, 'adopt', 'postfix' );
+
+    is( $exit, 0, 'adopt exits zero' );
+    my $template = qr{/etc/systemd/system/postfix@[.]service[.]d/10-configd[.]conf}sx;
+    like( $out, qr{Removed[ ]\Q$root\E$template}sx, 'naming the drop-in it removed' );
 };
 
 subtest 'build says what it rebuilt, and says when there was nothing to do' => sub {

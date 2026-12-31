@@ -188,6 +188,7 @@ sub adopt {
     say_unless_quiet( $opt,
         ( map { "Adopted $_ (its fragments are in $_.d)" } @{ $result->{adopted} } ),
         ( map { "Wrote $_" } @{ $result->{dropins} } ),
+        ( map { "Removed $_ (the service no longer uses that unit)" } @{ $result->{retired} } ),
     );
 
     # Nothing the daemon reads has changed until systemd is told about the

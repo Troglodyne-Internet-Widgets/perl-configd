@@ -17,7 +17,7 @@ use Test::MockModule;
 use Configd::Language();
 use Configd::Systemd();    ## no critic (ProhibitUnusedImports) -- its cat_config has to exist to be replaced
 
-our @EXPORT_OK = qw{scratch fragment postfix_unit};
+our @EXPORT_OK = qw{scratch fragment postfix_unit postfix_template};
 
 =head1 NAME
 
@@ -182,6 +182,43 @@ sub postfix_unit {
     Configd::Language::spew( "$root$dir/postfix.service", $text );
 
     return "$root$dir/postfix.service";
+}
+
+=head2 postfix_template($root)
+
+Install the C<postfix@.service> of the packages before 3.9.1-7, as Ubuntu 24.04
+has it, in F</usr/lib/systemd/system> under the root, and return its path.  It
+is the real unit, with its comments taken out.
+
+=cut
+
+sub postfix_template {
+    my ($root) = @_;
+
+    make_path("$root/usr/lib/systemd/system");
+    Configd::Language::spew( "$root/usr/lib/systemd/system/postfix\@.service", <<'UNIT' );
+[Unit]
+Description=Postfix Mail Transport Agent (instance %i)
+Documentation=man:postfix(1)
+PartOf=postfix.service
+Before=postfix.service
+ReloadPropagatedFrom=postfix.service
+After=network-online.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+GuessMainPID=no
+ExecStartPre=/usr/lib/postfix/configure-instance.sh %i
+ExecStart=/usr/sbin/postmulti -i %i -p start
+ExecStop=/usr/sbin/postmulti -i %i -p stop
+ExecReload=/usr/sbin/postmulti -i %i -p reload
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+    return "$root/usr/lib/systemd/system/postfix\@.service";
 }
 
 1;

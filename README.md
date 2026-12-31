@@ -158,6 +158,8 @@ Take a language's files over and wrap its service: move each file into its own
 fragment directory as `00-original`, generate it, and install the drop-in.
 
 Returns a hashref of what happened, which is what the command line prints.  Its
+`dropins` are the drop-ins written, and its `retired` the drop-ins taken off a
+unit that the service no longer uses: see `retire()` in [Configd::Unit](https://metacpan.org/pod/Configd%3A%3AUnit).  Its
 `services` is what to restart, which is not always what the drop-in went on --
 see ["services()" in Configd::Language](https://metacpan.org/pod/Configd%3A%3ALanguage#services).
 

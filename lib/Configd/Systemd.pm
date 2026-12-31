@@ -93,7 +93,8 @@ sub cat_config {
 
 What systemd loads for the unit C<$name>, as a hashref.  C<file> is the unit
 file, or undef if there is none, and C<dropins> are its drop-ins, in the order
-that systemd reads them.  Each is a hashref of its C<path> and its C<text>.
+that systemd reads them.  Each is a hashref of its C<path>, its C<name>, which is
+the name of its link where it was reached through one, and its C<text>.
 
 =cut
 
@@ -110,7 +111,7 @@ sub unit {
         my ( $link, $path ) = $line =~ m{\A[\#][ ](?:(/\S+)[ ]->[ ])?(/\S+)\z}sx;
         my $named = $link // $path;
         if ( $previous_blank && defined $named && _is_unit_path( $named, $name ) ) {
-            $current = { path => $path, text => q{} };
+            $current = { path => $path, name => File::Basename::basename($named), text => q{} };
             if ( _is_dropin_path( $named, $name ) ) { push @{ $unit{dropins} }, $current }
             else                                    { $unit{file} = $current }
             $previous_blank = 0;
@@ -146,7 +147,7 @@ sub has_unit {
     return defined $self->unit($name)->{file} ? 1 : 0;
 }
 
-=head2 $systemd->commands($name, $key)
+=head2 $systemd->commands($name, $key, $before)
 
 The values of C<$key> in the C<[Service]> section of the unit C<$name>, in the
 order that systemd runs them, from the unit file and then its drop-ins.  An
@@ -154,16 +155,23 @@ empty assignment throws away the values before it, as it does in systemd.  A
 line that ends in a backslash is joined to the next.  The list is empty when
 there is no such unit.
 
+With C<$before>, only the drop-ins whose names sort before C<$before> are read.
+That is what a drop-in named C<$before> follows, so it is how a drop-in finds
+the commands that it replaces when it resets a list.
+
 =cut
 
 sub commands {
-    my ( $self, $name, $key ) = @_;
+    my ( $self, $name, $key, $before ) = @_;
 
     my $unit = $self->unit($name);
     return () unless $unit->{file};
 
+    my @dropins = @{ $unit->{dropins} };
+    @dropins = grep { $_->{name} lt $before } @dropins if defined $before;
+
     my @values;
-    foreach my $file ( $unit->{file}, @{ $unit->{dropins} } ) {
+    foreach my $file ( $unit->{file}, @dropins ) {
         foreach my $value ( _values_in( $file->{text}, $key ) ) {
             if ( length($value) > 0 ) {
                 push @values, $value;

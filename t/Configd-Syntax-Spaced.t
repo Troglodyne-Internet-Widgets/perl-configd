@@ -16,6 +16,8 @@ use Test::More;
 
 use FindBin::libs;
 
+use Test::Configd();    ## no critic (ProhibitUnusedImports) -- its fake systemd answers render()
+
 use Configd::Language::opendkim();     ## no critic (ProhibitUnusedImports)
 use Configd::Language::opendmarc();    ## no critic (ProhibitUnusedImports)
 use Configd::Language::redis();        ## no critic (ProhibitUnusedImports)
@@ -175,11 +177,11 @@ subtest 'a drop-in does not add a reload the daemon cannot do' => sub {
     # cannot says so and gets ExecStartPre alone.
     my $postfix = 'Configd::Language::postfix'->new();
     ok( $postfix->reloads(), 'postfix reloads' );
-    like( Configd::Unit->new( language => $postfix )->render(), qr/^ExecReload=[+]/msx, 'so it keeps its ExecReload' );
+    like( Configd::Unit->new( language => $postfix )->render('postfix@.service'), qr/^ExecReload=[+]/msx, 'so it keeps its ExecReload' );
 
     my $mute = bless {%$postfix}, 'Test::Language::NoReload';
     is( $mute->reloads(), 0, 'one that says it cannot' );
-    unlike( Configd::Unit->new( language => $mute )->render(), qr/^ExecReload=/msx, 'gets ExecStartPre alone' );
+    unlike( Configd::Unit->new( language => $mute )->render('postfix@.service'), qr/^ExecReload=/msx, 'gets ExecStartPre alone' );
 };
 
 done_testing();
