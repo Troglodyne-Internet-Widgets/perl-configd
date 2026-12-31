@@ -21,7 +21,7 @@ system.
 
     use Configd::Systemd();
 
-    my $systemd = Configd::Systemd->new( root => $root );
+    my $systemd = Configd::Systemd->new( root => '/mnt/image' );
 
     if ( $systemd->has_unit('postfix.service') ) {
         my @start = $systemd->commands( 'postfix.service', 'ExecStart' );
@@ -216,7 +216,11 @@ sub _values_in {
 
 =head1 SEE ALSO
 
-L<Configd::Language::postfix>, systemd-analyze(1), systemd.unit(5)
+L<Configd::Language::postfix>
+
+L<systemd-analyze(1)>
+
+L<systemd.unit(5)>
 
 =cut
 

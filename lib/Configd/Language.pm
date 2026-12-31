@@ -844,7 +844,9 @@ sub release {
 
 =head1 SEE ALSO
 
-L<Configd::Unit>, L<Configd::Language::postfix>
+L<Configd::Unit>
+
+L<Configd::Language::postfix>
 
 =cut
 

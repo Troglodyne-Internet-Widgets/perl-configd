@@ -64,7 +64,9 @@ sub accumulates {
 
 =head1 SEE ALSO
 
-L<Configd::Language>, L<Configd::Syntax::Spaced>
+L<Configd::Language>
+
+L<Configd::Syntax::Spaced>
 
 =cut
 

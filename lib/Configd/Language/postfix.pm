@@ -471,7 +471,9 @@ sub _emit_master {
 
 L<Configd::Language>
 
-L<https://www.postfix.org/postconf.5.html>, L<https://www.postfix.org/master.5.html>
+L<https://www.postfix.org/postconf.5.html>
+
+L<https://www.postfix.org/master.5.html>
 
 =cut
 

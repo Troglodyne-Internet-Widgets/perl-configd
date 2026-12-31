@@ -315,7 +315,11 @@ sub status {
 
 =head1 SEE ALSO
 
-L<Configd::Language>, L<Configd::Unit>, L<Configd::Language::postfix>
+L<Configd::Language>
+
+L<Configd::Unit>
+
+L<Configd::Language::postfix>
 
 =cut
 
