@@ -12,6 +12,8 @@ use re '/aa';
 use File::Basename ();
 use File::Path     qw{make_path};
 use File::Temp     ();
+use IO::Dir        ();
+use IO::File       ();
 
 =head1 NAME
 
@@ -159,11 +161,10 @@ the permissions back, and the one that forgot was C<release>, which handed a
 
 sub slurp {
     my ($path) = @_;
-    open( my $fh, '<:encoding(UTF-8)', $path ) or die "Could not read $path: $!\n";
-    local $/ = undef;
-    my $text = <$fh>;
-    close $fh or die "Could not finish reading $path: $!\n";
-    return $text // q{};
+    my $fh     = IO::File->new( $path, '<:encoding(UTF-8)' ) or die "Could not read $path: $!\n";
+    my $text   = join q{}, $fh->getlines();
+    $fh->close() or die "Could not finish reading $path: $!\n";
+    return $text;
 }
 
 sub spew {
@@ -177,9 +178,9 @@ sub spew {
     my ( undef, $dir )  = File::Basename::fileparse($path);
     my ( $fh,   $temp ) = File::Temp::tempfile( '.configd-XXXXXX', DIR => $dir );
 
-    binmode( $fh, ':encoding(UTF-8)' );
+    $fh->binmode(':encoding(UTF-8)');
     print {$fh} $text or die "Could not write $temp: $!\n";
-    close $fh         or die "Could not write $temp: $!\n";
+    $fh->close()      or die "Could not write $temp: $!\n";
 
     rename( $temp, $path ) or do {
         my $error = $!;
@@ -522,13 +523,12 @@ and a stray backup silently taking part in the merge is a bad afternoon.
 sub fragments {
     my ( $self, $file ) = @_;
 
-    my $dir = $self->fragment_dir($file);
-    opendir( my $dh, $dir ) or return ();
+    my $dir    = $self->fragment_dir($file);
+    my $dh     = IO::Dir->new($dir) or return ();
     my $hidden = qr/\A[.]/sx;
     my $dotted = join q{|}, qw{disabled bak dpkg-old dpkg-new dpkg-dist rpmsave rpmnew};
     my $suffix = qr/(?:[.](?:$dotted)|~)\z/sx;
-    my @names  = sort grep { !m/$hidden/sx && !m/$suffix/sx } readdir($dh);
-    closedir $dh;
+    my @names  = sort grep { !m/$hidden/sx && !m/$suffix/sx } $dh->read();
 
     return map { "$dir/$_" } grep { -f "$dir/$_" } @names;    ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
 }

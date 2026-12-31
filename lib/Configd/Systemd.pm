@@ -81,10 +81,11 @@ sub cat_config {
 
     # The list form starts no shell.  cat-config is the only reader of units
     # that applies systemd's precedence under a root, and it has no library.
-    open( my $fh, '-|', @command ) or die "Could not run @command: $!\n";    ## no critic (ProhibitPipeOpen)
-    local $/ = undef;
-    my $text = <$fh>;
-    close $fh or die "@command failed: " . ( $! ? $! : 'exit ' . ( $? >> 8 ) ) . "\n";
+    # Not IO::Pipe: when the exec fails, its child dies inside the eval of the
+    # caller and runs on as a second copy of configd.
+    open( my $fh, '-|', @command ) or die "Could not run @command: $!\n";    ## no critic (ProhibitPipeOpen, PreferredModules)
+    my $text = join q{}, $fh->getlines();
+    $fh->close() or die "@command failed: " . ( $! ? $! : 'exit ' . ( $? >> 8 ) ) . "\n";
 
     return $text // q{};
 }

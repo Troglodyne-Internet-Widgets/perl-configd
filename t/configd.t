@@ -15,6 +15,8 @@ when it is allowed to touch systemd
 use Test::More;
 use Test::MockModule;
 
+use Capture::Tiny();
+
 use FindBin;
 use FindBin::libs;
 
@@ -30,14 +32,7 @@ require_ok("$FindBin::RealBin/../bin/configd") or BAIL_OUT('the modulino does no
 sub run {
     my (@args) = @_;
 
-    my $out = q{};
-    my $exit;
-    {
-        open( my $fh, '>', \$out ) or die "Could not capture output: $!\n";
-        local *STDOUT = $fh;
-        $exit = Configd::Bin::Configd::main(@args);
-        close $fh or die "Could not finish capturing output: $!\n";
-    }
+    my ( $out, $exit ) = Capture::Tiny::capture_stdout( sub { Configd::Bin::Configd::main(@args) } );
 
     return ( $exit, $out );
 }

@@ -10,6 +10,7 @@ use warnings FATAL => 'all';
 use re '/aa';
 
 use File::Basename qw{basename};
+use IO::Dir        ();
 use List::Util     qw{any};
 use Module::Load   ();
 
@@ -150,12 +151,11 @@ sub languages {
     my %seen;
     foreach my $dir (@INC) {
         my $path = "$dir/Configd/Language";
-        opendir( my $dh, $path ) or next;
-        foreach my $file ( readdir($dh) ) {
+        my $dh   = IO::Dir->new($path) or next;
+        foreach my $file ( $dh->read() ) {
             next unless $file =~ m/\A(\w+)[.]pm\z/sx;
             $seen{$1} = 1;
         }
-        closedir $dh;
     }
 
     my @languages = sort keys %seen;
