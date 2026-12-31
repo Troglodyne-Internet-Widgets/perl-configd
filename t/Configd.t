@@ -20,7 +20,7 @@ use File::Path();
 
 use FindBin::libs;
 
-use Test::Configd qw{scratch fragment postfix_unit};
+use Test::Configd qw{scratch fragment postfix_unit postfix_template};
 
 use Configd();
 use Configd::Unit();
@@ -249,6 +249,133 @@ subtest 'where postfix.service runs the daemon, the drop-in is on it' => sub {
     );
     ok( !-e "$root/etc/systemd/system/postfix\@.service.d", 'and none on the template' );
     ok( $unit->installed(),                                 'and the service is wrapped' );
+};
+
+# The Exec lines of a drop-in, in the order systemd runs them.
+sub exec_lines {
+    my ($path) = @_;
+    return grep { m/\AExec/sx } split m/\n/sx, Configd::Language::slurp($path);
+}
+
+subtest 'the build runs before postfix reads the file, where postfix.service runs it' => sub {
+
+    # systemd appends a drop-in's ExecStartPre and ExecReload to the unit's, so
+    # an appended build ran after `postfix reload` had signalled the master and
+    # after `postfix check` had checked the file the build was about to replace.
+    my $root = scratch();
+    postfix_unit( $root, 'single' );
+    my $unit = Configd::Unit->new( language => Configd->language( 'postfix', root => $root ) );
+
+    my ($dropin) = $unit->install();
+    is_deeply(
+        [ exec_lines($dropin) ],
+        [
+            'ExecStartPre=',
+            'ExecStartPre=+/usr/bin/configd build postfix',
+            'ExecStartPre=+postfix check',
+            'ExecReload=',
+            'ExecReload=+/usr/bin/configd build postfix',
+            'ExecReload=postfix reload',
+        ],
+        'each list reset, the build first, then what the package runs'
+    );
+};
+
+subtest 'the build runs before postfix reads the file, where the daemon is an instance' => sub {
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    postfix_template($root);
+    my $unit = Configd::Unit->new( language => Configd->language( 'postfix', root => $root ) );
+
+    my ($dropin) = $unit->install();
+    is_deeply(
+        [ exec_lines($dropin) ],
+        [
+            'ExecStartPre=',
+            'ExecStartPre=+/usr/bin/configd build postfix',
+            'ExecStartPre=/usr/lib/postfix/configure-instance.sh %i',
+            'ExecReload=',
+            'ExecReload=+/usr/bin/configd build postfix',
+            'ExecReload=/usr/sbin/postmulti -i %i -p reload',
+        ],
+        'the commands of the template, after the build'
+    );
+};
+
+subtest 'a drop-in that repeats an old command of the package is not in effect' => sub {
+    my $root     = scratch();
+    my $path     = postfix_unit( $root, 'single' );
+    my $unit     = Configd::Unit->new( language => Configd->language( 'postfix', root => $root ) );
+    my ($dropin) = $unit->install();
+
+    # A package upgrade that changes a command leaves the copy in the drop-in
+    # behind, and the copy is what systemd runs.
+    Configd::Language::spew( $path, Configd::Language::slurp($path) =~ s/^ExecReload=postfix[ ]reload$/ExecReload=postfix reload -v/msxr );
+
+    ok( !$unit->installed(), 'so the service does not count as wrapped' );
+    is_deeply( [ $unit->install() ], [$dropin], 'and installing again rewrites it' );
+    is_deeply(
+        [ grep { m/\AExecReload=postfix/sx } exec_lines($dropin) ],
+        ['ExecReload=postfix reload -v'], 'with the new command'
+    );
+    ok( $unit->installed(), 'and then it is wrapped' );
+};
+
+subtest 'adopting again after an upgrade takes the drop-in off the unit no longer used' => sub {
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    postfix_template($root);
+    Configd->adopt( 'postfix', root => $root );
+
+    my $template = "$root/etc/systemd/system/postfix\@.service.d";
+    Configd::Language::spew( "$template/50-local.conf", "[Service]\nEnvironment=BOGUS=1\n" );
+
+    # An upgrade in place to 26.04 makes postfix.service the daemon.
+    postfix_unit( $root, 'single' );
+    my $result = Configd->adopt( 'postfix', root => $root );
+
+    is_deeply( $result->{retired}, ["$template/10-configd.conf"], 'the drop-in on the template is removed' );
+    ok( !-e "$template/10-configd.conf", 'and is gone' );
+    ok( -e "$template/50-local.conf",    'and a drop-in of somebody else beside it is not' );
+    is_deeply(
+        $result->{dropins}, ["$root/etc/systemd/system/postfix.service.d/10-configd.conf"],
+        'and the drop-in is on postfix.service'
+    );
+};
+
+subtest 'releasing after an upgrade takes the drop-in off every unit' => sub {
+    my $root = scratch();
+    postfix_unit( $root, 'instances' );
+    Configd->adopt( 'postfix', root => $root );
+    postfix_unit( $root, 'single' );
+    Configd::Unit->new( language => Configd->language( 'postfix', root => $root ) )->install();
+
+    my $result = Configd->release( 'postfix', root => $root );
+
+    is_deeply(
+        [ sort @{ $result->{dropins} } ],
+        [
+            "$root/etc/systemd/system/postfix.service.d/10-configd.conf",
+            "$root/etc/systemd/system/postfix\@.service.d/10-configd.conf",
+        ],
+        'the one on the template as well as the one in use'
+    );
+};
+
+subtest 'a file of the same name that configd did not write is left alone' => sub {
+    my $root = scratch();
+    postfix_unit( $root, 'single' );
+
+    my $theirs = "$root/etc/systemd/system/postfix\@.service.d/10-configd.conf";
+    File::Path::make_path("$root/etc/systemd/system/postfix\@.service.d");
+    Configd::Language::spew( $theirs, "[Service]\nEnvironment=BOGUS=1\n" );
+
+    my $adopted = Configd->adopt( 'postfix', root => $root );
+    is_deeply( $adopted->{retired}, [], 'adopt does not remove it' );
+
+    my $released = Configd->release( 'postfix', root => $root );
+    is_deeply( [ grep { $_ eq $theirs } @{ $released->{dropins} } ], [], 'nor does release' );
+    ok( -e $theirs, 'and it is still there' );
 };
 
 subtest 'a copy of a secret file is as secret as the file' => sub {

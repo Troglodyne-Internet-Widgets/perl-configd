@@ -219,6 +219,11 @@ Which it is comes from the C<ExecStart> of C<postfix.service>, from the unit
 file and its drop-ins as systemd loads them under C<root>, asked on each call
 through L<Configd::Systemd>.  So one configd serves hosts of both layouts.
 
+=head2 possible_units()
+
+Both of those, because an upgrade in place from Ubuntu 24.04 to 26.04 moves the
+daemon from the one to the other.
+
 =head2 services()
 
 C<postfix.service>, which is what can actually be restarted, in either layout.
@@ -256,6 +261,10 @@ sub _runs_as_instances {
     # The prefixes are systemd's: - @ : + ! say how the command runs, not
     # which command it is.
     return ( @commands && all { m{\A[-\@:+!]*(?:(?:/usr)?/bin/)?true(?:\s|\z)}sx } @commands ) ? 1 : 0;
+}
+
+sub possible_units {
+    return ( 'postfix@.service', 'postfix.service' );
 }
 
 sub services {

@@ -12,6 +12,7 @@ use re '/aa';
 use File::Path qw{make_path};
 
 use Configd::Language();
+use Configd::Systemd();
 
 =head1 NAME
 
@@ -51,14 +52,24 @@ keeps working across an upgrade that rewrites it.
 
 =head2 Ordering
 
-C<ExecStartPre> lines in a drop-in are B<appended> to the ones the packaged unit
-already has, so ours runs after the package's own pre-start work and still
-before C<ExecStart>.  That is the order we want: the package's script sets an
-instance up, and we write the config the daemon is about to read.
+systemd reads a drop-in after the unit, and C<ExecStartPre> and C<ExecReload>
+lines in a drop-in are B<appended> to the ones the unit already has.  The
+commands of each list run one after the other, in that order.  An appended
+build therefore runs after the package's own reload command, which has already
+told the daemon to read the file that the build is about to replace.  The same
+goes for a pre-start command that reads the file, such as C<postfix check>.
 
-Prepending would mean clearing the list with an empty C<ExecStartPre=> and
-restating every line the package shipped, which is precisely the copy that goes
-stale on upgrade.
+So the drop-in empties each list with an empty assignment, runs the build
+first, and then restates the commands of the package, read from the unit and
+from the drop-ins whose names sort before this one (see
+C<commands> in L<Configd::Systemd>).  The restated commands are
+a copy, and a package upgrade that changes them leaves the copy behind.
+C<installed()> is false while the drop-in differs from what C<render($name)>
+gives now, so C<configd status> says so, and running C<configd adopt> again
+writes the drop-in anew.
+
+A daemon that does not reload (see L<Configd::Language/reloads()>) gets its
+C<ExecReload> list left as the package has it.
 
 =head2 Why the commands begin with C<+>
 
@@ -85,6 +96,10 @@ service takes that service down.
 =cut
 
 our $DROPIN = '10-configd.conf';
+
+# The first line of every drop-in that configd writes, which is how it tells
+# its own file from somebody else's of the same name.
+my $MARKER = '# Installed by configd.';
 
 =head1 METHODS
 
@@ -127,14 +142,15 @@ sub dropin_dir {
     return "$self->{root}/etc/systemd/system/$name.d";
 }
 
-=head2 $unit->render()
+=head2 $unit->render($name)
 
-The drop-in's text.
+The text of the drop-in for the unit C<$name>.  It restates the commands of that
+unit, so it differs from one unit to the next.
 
 =cut
 
 sub render {
-    my ($self) = @_;
+    my ( $self, $name ) = @_;
 
     my $language = $self->{language}->name();
     my $configd  = $self->{configd};
@@ -143,11 +159,17 @@ sub render {
 
     # A daemon with no reload of its own gets ExecStartPre only: see
     # Configd::Language::reloads.
-    my @exec = ("ExecStartPre=+$configd build $language");
-    push @exec, "ExecReload=+$configd build $language" if $self->{language}->reloads();
+    my @keys    = ( 'ExecStartPre', $self->{language}->reloads() ? ('ExecReload') : () );
+    my $systemd = Configd::Systemd->new( root => $self->{root} );
+
+    my @exec;
+    foreach my $key (@keys) {
+        my @package = $systemd->commands( $name, $key, $DROPIN );
+        push @exec, "$key=", "$key=+$configd build $language", map { "$key=$_" } @package;
+    }
 
     my $preamble = <<"UNIT";
-# Installed by configd.  Removing this file and running `systemctl daemon-reload`
+$MARKER  Removing this file and running `systemctl daemon-reload`
 # is all it takes to stop configd having anything to do with this service; the
 # files below stay exactly as they were last generated.
 #
@@ -155,6 +177,9 @@ $list
 #
 # Each of those is built from the directory of the same name with .d on the end.
 # Edit the fragments, not the file: this rebuilds it on every start and reload.
+#
+# Each list is emptied so that the build runs before the commands of the
+# package, which follow it as the package had them when configd wrote this.
 
 [Service]
 UNIT
@@ -172,12 +197,11 @@ written.
 sub install {
     my ($self) = @_;
 
-    my $wanted = $self->render();
-
     my @written;
     foreach my $name ( $self->{language}->units() ) {
-        my $dir  = $self->dropin_dir($name);
-        my $path = "$dir/$DROPIN";
+        my $dir    = $self->dropin_dir($name);
+        my $path   = "$dir/$DROPIN";
+        my $wanted = $self->render($name);
 
         make_path($dir) unless -d $dir;
 
@@ -191,9 +215,30 @@ sub install {
     return @written;
 }
 
+=head2 $unit->retire()
+
+Take the drop-in off each unit that the language could name and does not name
+on this machine, returning the paths removed.  An upgrade of the package can
+move the daemon to another unit, as postfix 3.9.1-7 does, and leave a drop-in
+on the unit that is no longer used.  See
+L<Configd::Language/possible_units()>.
+
+Only a file that configd wrote is removed, never another drop-in, and never a
+file of the same name that somebody else wrote.
+
+=cut
+
+sub retire {
+    my ($self) = @_;
+
+    my %in_use = map { $_ => 1 } $self->{language}->units();
+    return $self->_remove( grep { !$in_use{$_} } $self->{language}->possible_units() );
+}
+
 =head2 $unit->uninstall()
 
-Take the drop-in back off every unit, returning the paths removed.
+Take the drop-in back off every unit that the language could name, returning the
+paths removed.  As with C<retire()>, only a file that configd wrote is removed.
 
 The generated files are left where they are, because the service is running on
 them.  C<Configd::Language::release> is what puts the originals back.
@@ -202,12 +247,20 @@ them.  C<Configd::Language::release> is what puts the originals back.
 
 sub uninstall {
     my ($self) = @_;
+    return $self->_remove( $self->{language}->possible_units() );
+}
+
+# Remove the drop-in of configd from each unit named, returning the paths
+# removed.
+sub _remove {
+    my ( $self, @names ) = @_;
 
     my @removed;
-    foreach my $name ( $self->{language}->units() ) {
+    foreach my $name (@names) {
         my $dir  = $self->dropin_dir($name);
         my $path = "$dir/$DROPIN";
-        next unless -f $path;    ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
+        next unless -f $path;                                                 ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
+        next unless index( Configd::Language::slurp($path), $MARKER ) == 0;
 
         unlink $path or die "Could not remove $path: $!\n";
         push @removed, $path;
@@ -222,7 +275,10 @@ sub uninstall {
 
 =head2 $unit->installed()
 
-Whether every unit this language names currently has the drop-in.
+Whether every unit this language names has the drop-in, as C<render($name)>
+gives it now.  A drop-in that restates commands the package has since changed
+does not count.  Nor does one that runs another C<configd>, so ask with the
+C<configd> that installed it.
 
 =cut
 
@@ -233,7 +289,9 @@ sub installed {
     return 0 unless @units;
 
     foreach my $name (@units) {
-        return 0 unless -f $self->dropin_dir($name) . "/$DROPIN";    ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
+        my $path = $self->dropin_dir($name) . "/$DROPIN";
+        return 0 unless -f $path;                                                  ## no critic (ValuesAndExpressions::ProhibitFiletest_f)
+        return 0 unless Configd::Language::slurp($path) eq $self->render($name);
     }
 
     return 1;

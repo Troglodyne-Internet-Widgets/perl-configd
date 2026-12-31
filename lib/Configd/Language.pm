@@ -250,6 +250,22 @@ sub units {
     return ();
 }
 
+=head2 possible_units()
+
+Every unit that L</units()> can name on any machine, as a list of names.
+
+The default is L</units()>.  A language whose unit depends on how the package
+lays its units out names all of them, so that a drop-in left on a unit that a
+package upgrade stopped using can be taken off it: see
+C<retire()> in L<Configd::Unit>.
+
+=cut
+
+sub possible_units {
+    my ($self) = @_;
+    return $self->units();
+}
+
 =head2 reloads()
 
 Whether C<systemctl reload> on this service actually makes the daemon re-read
